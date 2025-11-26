@@ -1,17 +1,20 @@
 import { ScrollView, ScrollViewProps, StyleSheet } from "react-native";
 
 import { useTheme } from "@/hooks/useTheme";
-import { useScreenInsets } from "@/hooks/useScreenInsets";
 import { Spacing } from "@/constants/theme";
+
+interface ScreenScrollViewProps extends ScrollViewProps {
+  noPadding?: boolean;
+}
 
 export function ScreenScrollView({
   children,
   contentContainerStyle,
   style,
+  noPadding,
   ...scrollViewProps
-}: ScrollViewProps) {
+}: ScreenScrollViewProps) {
   const { theme } = useTheme();
-  const { paddingTop, paddingBottom, scrollInsetBottom } = useScreenInsets();
 
   return (
     <ScrollView
@@ -21,14 +24,10 @@ export function ScreenScrollView({
         style,
       ]}
       contentContainerStyle={[
-        {
-          paddingTop,
-          paddingBottom,
-        },
-        styles.contentContainer,
+        !noPadding && styles.contentContainer,
         contentContainerStyle,
       ]}
-      scrollIndicatorInsets={{ bottom: scrollInsetBottom }}
+      showsVerticalScrollIndicator={false}
       {...scrollViewProps}
     >
       {children}

@@ -6,7 +6,7 @@ import { Typography } from "@/constants/theme";
 export type ThemedTextProps = TextProps & {
   lightColor?: string;
   darkColor?: string;
-  type?: "h1" | "h2" | "h3" | "h4" | "body" | "small" | "link";
+  type?: "h1" | "h2" | "h3" | "h4" | "body" | "small" | "link" | "tiny" | "button";
 };
 
 export function ThemedText({
@@ -48,6 +48,10 @@ export function ThemedText({
         return Typography.body;
       case "small":
         return Typography.small;
+      case "tiny":
+        return Typography.tiny;
+      case "button":
+        return Typography.button;
       case "link":
         return Typography.link;
       default:
