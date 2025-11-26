@@ -1,0 +1,191 @@
+I will provide you with:
+
+index.html (full UI of the app) located in:
+references/index.html
+
+Logo file:
+assets/icon_momentum.png
+
+Your job is to convert the HTML UI into a 100% identical Flutter app with a local backend (inside the app itself) and a local offline database.
+
+🎯 GOAL
+
+Create a complete, fully working Flutter mobile application that:
+
+Looks pixel-perfect identical to my HTML UI
+
+Runs completely offline (no internet)
+
+Has a local database (Isar preferred)
+
+Has local backend logic for:
+
+tasks
+
+timers
+
+AI model usage (optional service stub)
+
+Can be built into an APK instantly
+
+📌 PROJECT DETAILS
+App name:
+
+Momentum
+
+Assets provided:
+
+UI reference: references/index.html
+
+App icon: assets/icon_momentum.png
+
+Local Database Requirements
+
+Use Isar database (fastest for mobile).
+If not possible, fallback = Hive.
+
+Database must support:
+
+Tasks (CRUD)
+
+Timer sessions
+
+Daily stats
+
+Preferences (dark mode, sound, notifications)
+
+Local Backend Requirements
+
+Inside the Flutter app:
+
+Provide services for:
+
+TaskService
+
+TimerService
+
+StatsService
+
+SettingsService
+
+All logic must run locally
+
+No remote server
+
+No Firebase
+
+No Render backend
+
+🎨 UI REQUIREMENT
+
+The Flutter UI must match my HTML exactly.
+
+You must:
+
+Extract styles, colors, spacing, typography from index.html
+
+Reproduce identical components with Flutter widgets
+
+Use reusable, clean widget structure
+
+Ensure animations, layout responsiveness and interactions work the same
+
+🔧 TECH + STRUCTURE
+
+Use the following architecture:
+
+lib/
+├── main.dart
+├── app.dart
+├── routes.dart
+├── src/
+│   ├── ui/ (screens/widgets)
+│   ├── models/
+│   ├── providers/
+│   ├── services/
+│   ├── theme/
+│   └── utils/
+assets/
+    ├── icon_momentum.png
+references/
+    └── index.html
+
+📦 DEPENDENCIES
+
+Add these to pubspec.yaml:
+
+flutter_riverpod
+
+isar
+
+isar_flutter_libs
+
+path_provider
+
+shared_preferences
+
+animations
+
+flutter_local_notifications
+
+webview_flutter (for embedding HTML as needed)
+
+📱 FEATURE FUNCTIONALITY
+
+You must implement:
+
+✔ Focus Timer
+
+Custom Pomodoro cycles
+
+Background-safe
+
+Notification when timer ends
+
+✔ Tasks Manager
+
+Add/edit/delete
+
+Completed toggle
+
+Stored offline in Isar
+
+✔ Stats Tracking
+
+Daily minutes
+
+Week graph
+
+✔ Settings
+
+Dark/light theme
+
+Save preferences
+
+✔ Local HTML screen
+
+Use WebView to load:
+references/index.html
+
+🏗 WHAT YOU MUST GENERATE
+
+You must output:
+
+1. Full Flutter project with all files
+2. Every file's full contents
+3. pubspec.yaml
+4. Models + Isar schemas
+5. Providers (Riverpod)
+6. Services (DB, Timer, Stats, Settings)
+7. All screens (UI matching HTML)
+8. App icon configuration
+9. Local notification setup
+10. Build instructions (flutter build apk)
+11. Code comments explaining usage
+
+Everything needed to run immediately.
+
+📌 START NOW
+
+Convert my HTML UI into a fully functional Flutter offline app with database + local logic.
+Generate the entire codebase.

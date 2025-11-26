@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-blue">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus OS: Productivity System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --font-main: 'Inter', sans-serif;
+            --font-display: 'Orbitron', sans-serif;
+            --color-bg: #0f1115; --color-card: #181b21; --color-text: #f0f6fc; --color-text-muted: #9ca3af; --color-border: #2d333b;
+        }
+        html[data-mode="light"] {
+            --color-bg: #f3f4f6; --color-card: #ffffff; --color-text: #111827; --color-text-muted: #6b7280; --color-border: #e5e7eb;
+        }
+        /* Theme Definitions */
+        .theme-blue { --accent: #3b82f6; --glow: rgba(59, 130, 246, 0.5); }
+        .theme-gold { --accent: #eab308; --glow: rgba(234, 179, 8, 0.5); }
+        .theme-crimson { --accent: #ef4444; --glow: rgba(239, 68, 68, 0.5); }
+        .theme-emerald { --accent: #10b981; --glow: rgba(16, 185, 129, 0.5); }
+        .theme-purple { --accent: #a855f7; --glow: rgba(168, 85, 247, 0.5); }
+        
+        body { background-color: var(--color-bg); color: var(--color-text); font-family: var(--font-main); overflow: hidden; transition: background-color 0.3s ease, color 0.3s ease; }
+        ::-webkit-scrollbar { display: none; } * { -ms-overflow-style: none; scrollbar-width: none; }
+        .font-display { font-family: var(--font-display); }
+        .text-muted { color: var(--color-text-muted); }
+        .text-accent { color: var(--accent); transition: color 0.3s ease; }
+        .bg-accent { background-color: var(--accent); transition: background-color 0.3s ease; }
+        .border-accent { border-color: var(--accent); transition: border-color 0.3s ease; }
+        
+        .card { background-color: var(--color-card); border: 1px solid var(--color-border); }
+        .xp-container { background: var(--color-border); box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+        .xp-fill { transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 15px var(--glow); background-color: var(--accent); }
+        
+        #camera-video { transform: scaleX(-1); object-fit: cover; }
+        #pose-canvas { transform: scaleX(-1); }
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .scan-line { width: 100%; height: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); position: absolute; top: 0; left: 0; animation: scan 2s linear infinite; z-index: 20; }
+        @keyframes scan { 0% { top: 0%; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+        
+        .nav-btn.active { color: var(--accent); background-color: rgba(var(--accent), 0.1); box-shadow: inset 0 0 20px var(--glow); border: 1px solid var(--accent); }
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: var(--accent); margin-top: -8px; box-shadow: 0 0 10px var(--glow); cursor: pointer; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: var(--color-border); border-radius: 2px; }
+        
+        /* Custom Select Style */
+        select { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e"); background-position: right 0.5rem center; background-repeat: no-repeat; background-size: 1.5em 1.5em; padding-right: 2.5rem; -webkit-print-color-adjust: exact; appearance: none; }
+    </style>
+</head>
+<body class="h-screen w-screen flex justify-center items-center bg-black">
+
+    <div id="app" class="relative w-full max-w-[450px] h-full max-h-[900px] bg-[var(--color-bg)] sm:rounded-[2rem] sm:border sm:border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden transition-colors duration-300">
+
+        <header class="p-5 pb-2 shrink-0 z-10 bg-[var(--color-bg)]/95 backdrop-blur">
+            <div class="flex justify-between items-end mb-3 mt-2">
+                <div>
+                    <div class="flex items-baseline gap-2">
+                        <span class="font-display text-3xl font-bold" id="header-name">User</span>
+                        <span class="font-display text-xl text-accent" id="header-lvl">LV. 1</span>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="font-display text-sm text-accent tracking-wider mb-1" id="header-rank">NOVICE</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="card rounded-lg p-2 flex flex-col items-center justify-center border-red-500/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" class="mb-1"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                    <span class="text-[10px] text-muted font-bold">PHYSICAL</span>
+                    <span class="font-display text-lg text-red-400" id="stat-str">0</span>
+                </div>
+                <div class="card rounded-lg p-2 flex flex-col items-center justify-center border-blue-500/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" class="mb-1"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                    <span class="text-[10px] text-muted font-bold">WORK</span>
+                    <span class="font-display text-lg text-blue-400" id="stat-int">0</span>
+                </div>
+                <div class="card rounded-lg p-2 flex flex-col items-center justify-center border-green-500/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" class="mb-1"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span class="text-[10px] text-muted font-bold">FOCUS</span>
+                    <span class="font-display text-lg text-green-400" id="stat-vit">0</span>
+                </div>
+            </div>
+
+            <div class="w-full">
+                <div class="flex justify-between text-[10px] uppercase font-bold text-muted mb-1">
+                    <span>Productivity Level</span>
+                    <span id="xp-text">0 / 150</span>
+                </div>
+                <div class="xp-container w-full h-2 rounded-full overflow-hidden">
+                    <div id="xp-fill" class="xp-fill h-full w-0"></div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-5 pt-2 space-y-6 relative scroll-smooth pb-20" id="main-content">
+            
+            <section id="page-dashboard" class="fade-in space-y-5">
+                
+                <div class="grid grid-cols-7 gap-1 text-center">
+                    <div id="day-mon" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">M</div>
+                    <div id="day-tue" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">T</div>
+                    <div id="day-wed" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">W</div>
+                    <div id="day-thu" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">T</div>
+                    <div id="day-fri" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">F</div>
+                    <div id="day-sat" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">S</div>
+                    <div id="day-sun" class="p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted">S</div>
+                </div>
+
+                <div class="card p-4 rounded-xl flex items-center justify-between border-l-4 border-accent">
+                    <div>
+                        <h3 class="font-display text-lg">Daily Streak</h3>
+                        <p class="text-xs text-muted">Complete mandatory tasks.</p>
+                    </div>
+                    <div class="text-center">
+                        <span class="block font-display text-3xl text-accent" id="streak-display">0</span>
+                        <span class="text-[10px] text-muted uppercase">Days</span>
+                    </div>
+                </div>
+
+                <div class="card p-4 rounded-xl border-l-4 border-red-500">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-display text-sm text-red-400 uppercase">Today's Training</h3>
+                        <span class="text-[10px] text-muted px-2 py-1 bg-white/5 rounded" id="schedule-source">AI PLAN</span>
+                    </div>
+                    <p class="text-sm mb-3" id="daily-workout-desc">Loading schedule...</p>
+                    <button id="btn-start-daily-workout" onclick="WorkoutSystem.initDaily()" class="w-full py-2 bg-red-500/20 hover:bg-red-500/40 text-red-400 border border-red-500 rounded text-xs font-bold transition">START SESSION</button>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-end mb-3">
+                        <h3 class="text-sm font-bold text-muted uppercase tracking-wider">Todays Tasks</h3>
+                        <button onclick="TaskSystem.addDailyTaskPrompt()" class="text-xs text-accent border border-accent/50 px-2 py-1 rounded hover:bg-accent/10">+ New</button>
+                    </div>
+                    <div id="task-list" class="space-y-3"></div>
+                </div>
+            </section>
+
+            <section id="page-rewards" class="hidden fade-in space-y-6">
+                <div class="text-center mb-6">
+                    <h2 class="font-display text-2xl text-yellow-500">Supply Drop</h2>
+                    <p class="text-xs text-muted">Weekly Streak Rewards</p>
+                </div>
+                
+                <div class="card p-8 rounded-xl flex flex-col items-center justify-center relative overflow-hidden border border-yellow-500/20 bg-[var(--color-card)] shadow-[0_0_20px_rgba(234,179,8,0.1)]">
+                    
+                    <div id="reward-lock-overlay" class="absolute inset-0 bg-black/60 backdrop-blur-sm z-10 flex flex-col items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        <p class="mt-2 font-display text-sm text-gray-400 tracking-widest">LOCKED</p>
+                    </div>
+
+                    <div class="text-6xl mb-4 relative z-0">🎁</div>
+                    <h3 class="font-display text-lg text-[var(--color-text)]">Mystery Crate</h3>
+                    
+                    <div class="w-full bg-gray-800 h-2 rounded-full mt-4 overflow-hidden relative z-0">
+                        <div id="reward-progress-bar" class="h-full bg-yellow-500 w-0 transition-all duration-500 shadow-[0_0_10px_#eab308]"></div>
+                    </div>
+                    <p class="text-xs text-muted mt-2 relative z-0"><span id="reward-progress-text">0</span>/7 Days Streak</p>
+
+                    <button id="btn-claim-reward" onclick="RewardSystem.claim()" disabled class="mt-6 px-6 py-2 bg-yellow-600/20 text-yellow-500 border border-yellow-500/50 rounded font-bold text-xs uppercase opacity-50 cursor-not-allowed transition duration-300 relative z-0">
+                        DECRYPT REWARD
+                    </button>
+                </div>
+
+                <div class="p-4 rounded border border-dashed border-gray-700 text-center bg-black/20">
+                    <p class="text-[10px] text-gray-500 font-mono leading-relaxed">
+                        <span class="text-yellow-500/50"> SYSTEM LOG:</span> Awaiting sponsor keys for crate decryption. Continue streak protocol to eligible for random drops (coupons, assets, discounts). <br>STATUS: <span class="text-red-500/50">PENDING</span>
+                    </p>
+                </div>
+            </section>
+
+            <section id="page-ai" class="hidden fade-in space-y-5">
+                <div class="text-center mb-6">
+                    <h2 class="font-display text-2xl">Smart Assistant</h2>
+                    <p class="text-xs text-muted">Analyze Text & Notes</p>
+                </div>
+
+                <div class="card p-4 rounded-xl relative overflow-hidden">
+                    <textarea id="ai-input" rows="4" class="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg p-3 text-sm text-[var(--color-text)] focus:outline-none focus:border-accent resize-none" placeholder="Paste notes..."></textarea>
+                    <div class="grid grid-cols-2 gap-2 mt-3">
+                        <button onclick="RealAI.generate('flashcards')" class="py-2 rounded-lg bg-gray-800 text-xs font-bold text-white border border-gray-700">Generate Flashcards</button>
+                        <button onclick="RealAI.generate('quiz')" class="py-2 rounded-lg bg-gray-800 text-xs font-bold text-white border border-gray-700">Generate Quiz</button>
+                    </div>
+                </div>
+                <div id="ai-output" class="hidden space-y-3">
+                    <div id="ai-result-container" class="space-y-2 text-sm text-muted"></div>
+                </div>
+            </section>
+
+            <section id="page-profile" class="hidden fade-in space-y-6">
+                <div class="card p-5 rounded-xl text-center">
+                    <div class="w-20 h-20 mx-auto rounded-full border-2 border-accent mb-3 bg-gray-800 flex items-center justify-center">
+                        <span class="font-display text-2xl text-white">U</span>
+                    </div>
+                    <h2 class="font-display text-xl">Performance</h2>
+                </div>
+                
+                <div class="card p-4 rounded-xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-red-400">Physical Output</h3>
+                        <span class="text-[10px] text-muted">Total Reps</span>
+                    </div>
+                    <div class="h-40"><canvas id="chart-workout"></canvas></div>
+                </div>
+
+                <div class="card p-4 rounded-xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-green-400">Deep Work Sessions</h3>
+                        <span class="text-[10px] text-muted">Focus Mins</span>
+                    </div>
+                    <div class="h-40"><canvas id="chart-focus"></canvas></div>
+                </div>
+
+                <div class="card p-4 rounded-xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-yellow-400">Mobile Screen Time</h3>
+                        <span class="text-[10px] text-muted">Hrs/Day</span>
+                    </div>
+                    <div class="h-40"><canvas id="chart-screen"></canvas></div>
+                    <p class="text-[10px] text-muted mt-2 text-center italic">Data synced from Settings input.</p>
+                </div>
+            </section>
+        </main>
+
+        <nav class="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-bg)] p-2 pb-6">
+            <div class="flex justify-around items-center">
+                <button id="nav-dashboard" onclick="Nav.to('dashboard')" class="nav-btn active p-3 rounded-2xl text-muted transition-all duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></button>
+                <button id="nav-ai" onclick="Nav.to('ai')" class="nav-btn p-3 rounded-2xl text-muted transition-all duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 16v.01"/><path d="M12 12v.01"/></svg></button>
+                <button id="nav-rewards" onclick="Nav.to('rewards')" class="nav-btn p-3 rounded-2xl text-muted transition-all duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg></button>
+                <button id="nav-profile" onclick="Nav.to('profile')" class="nav-btn p-3 rounded-2xl text-muted transition-all duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
+                <button onclick="document.getElementById('modal-settings').classList.remove('hidden')" class="nav-btn p-3 rounded-2xl text-muted transition-all duration-300 hover:text-accent"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+            </div>
+        </nav>
+
+        <div id="modal-onboarding" class="absolute inset-0 bg-black/95 z-50 hidden flex items-center justify-center p-6">
+            <div id="onboarding-step-1" class="card w-full max-w-sm p-6 rounded-xl border border-accent/50 text-center">
+                <h2 class="font-display text-2xl text-white mb-2">SETUP</h2>
+                <p class="text-sm text-muted mb-6">Choose your workout schedule</p>
+                <button onclick="ScheduleSystem.setPreference('ai')" class="w-full py-3 bg-accent text-white rounded font-bold mb-3 hover:bg-accent/80">AI RECOMMENDED</button>
+                <button onclick="ScheduleSystem.setPreference('custom')" class="w-full py-3 bg-gray-800 text-white rounded font-bold border border-gray-600 hover:bg-gray-700">CUSTOM</button>
+            </div>
+
+            <div id="onboarding-step-custom" class="hidden card w-full max-w-sm p-4 rounded-xl border border-accent/50 max-h-[85vh] overflow-y-auto">
+                <h2 class="font-display text-xl text-white mb-1 text-center">Custom Plan</h2>
+                <p class="text-xs text-muted mb-4 text-center">Assign routine per day. Min 1 Rest Day.</p>
+                <form id="custom-schedule-form" class="space-y-2 mb-4"></form>
+                <button onclick="ScheduleSystem.saveCustom()" class="w-full py-3 bg-accent text-white rounded font-bold hover:bg-accent/80">SAVE SCHEDULE</button>
+                <button onclick="ScheduleSystem.cancelCustom()" class="w-full mt-2 py-2 text-red-400 text-xs hover:text-white">BACK</button>
+            </div>
+        </div>
+
+        <div id="modal-settings" class="absolute inset-0 bg-black/90 z-50 hidden flex items-center justify-center p-6">
+            <div class="card w-full max-w-sm p-6 rounded-xl max-h-[80vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-display text-xl mb-0">Settings</h2>
+                    <button onclick="document.getElementById('modal-settings').classList.add('hidden')" class="text-red-500 font-bold">✕</button>
+                </div>
+
+                <div class="mb-6 bg-gray-900 p-3 rounded border border-yellow-500/30">
+                    <h3 class="text-xs text-yellow-400 uppercase font-bold mb-2">External Data</h3>
+                    <p class="text-[10px] text-gray-400 mb-2">Sync Mobile Screen Time (Hrs)</p>
+                    <div class="flex gap-2">
+                        <input type="number" id="input-screen-time" placeholder="Hrs" class="w-16 bg-black border border-gray-700 rounded px-2 text-white text-sm">
+                        <button onclick="System.syncScreenTime()" class="flex-1 py-1 bg-yellow-600/20 border border-yellow-500/50 text-yellow-400 text-xs rounded hover:bg-yellow-600/40">SYNC SETTINGS</button>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h3 class="text-xs text-accent uppercase font-bold mb-2">Appearance</h3>
+                    <div class="flex items-center justify-between bg-[var(--color-bg)] p-3 rounded border border-[var(--color-border)] mb-3">
+                        <span class="text-sm">Light Mode</span>
+                        <button id="toggle-theme-mode" onclick="Theme.toggleMode()" class="w-10 h-5 rounded-full bg-gray-600 relative transition-colors duration-300">
+                            <div id="toggle-dot" class="w-3 h-3 bg-white rounded-full absolute top-1 left-1 transition-all duration-200"></div>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button onclick="Theme.setColor('theme-blue')" class="h-8 rounded bg-blue-500 hover:opacity-80 transition"></button>
+                        <button onclick="Theme.setColor('theme-gold')" class="h-8 rounded bg-yellow-500 hover:opacity-80 transition"></button>
+                        <button onclick="Theme.setColor('theme-crimson')" class="h-8 rounded bg-red-500 hover:opacity-80 transition"></button>
+                        <button onclick="Theme.setColor('theme-emerald')" class="h-8 rounded bg-emerald-500 hover:opacity-80 transition"></button>
+                        <button onclick="Theme.setColor('theme-purple')" class="h-8 rounded bg-purple-500 hover:opacity-80 transition"></button>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h3 class="text-xs text-accent uppercase font-bold mb-2">Permanent Routine</h3>
+                    <button onclick="TaskSystem.addPermanentTaskPrompt()" class="w-full py-2 border border-dashed border-[var(--color-border)] rounded text-sm hover:bg-[var(--color-border)] transition">+ Add Permanent Task</button>
+                    <button onclick="TaskSystem.resetTasks()" class="w-full py-2 mt-2 text-red-400 text-xs underline">Reset Defaults</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-focus-setup" class="absolute inset-0 bg-black/95 z-50 hidden flex items-center justify-center p-6">
+            <div class="card w-full max-w-sm p-6 rounded-xl border border-accent/50">
+                <h2 class="font-display text-2xl text-white mb-2 text-center">DEEP WORK</h2>
+                <div class="flex justify-center gap-4 mb-6 border-b border-gray-700 pb-4">
+                    <button onclick="FocusMode.toggleMode('simple')" id="btn-mode-simple" class="text-xs font-bold text-accent">SIMPLE TIMER</button>
+                    <button onclick="FocusMode.toggleMode('pomodoro')" id="btn-mode-pomodoro" class="text-xs font-bold text-gray-500">POMODORO</button>
+                </div>
+                <div class="space-y-4">
+                    <div id="focus-config-simple">
+                        <div class="flex justify-between mb-2"><label class="text-xs text-accent uppercase font-bold">Duration (Mins)</label><span id="setup-focus-time-disp" class="text-white font-bold">25</span></div>
+                        <input type="range" min="5" max="120" step="5" value="25" oninput="document.getElementById('setup-focus-time-disp').innerText = this.value" id="input-focus-time-simple">
+                    </div>
+                    <div id="focus-config-pomodoro" class="hidden space-y-4">
+                        <div><div class="flex justify-between mb-2"><label class="text-xs text-accent uppercase font-bold">Work (Mins)</label><span id="pom-work-disp" class="text-white font-bold">25</span></div><input type="range" min="15" max="60" step="5" value="25" oninput="document.getElementById('pom-work-disp').innerText = this.value" id="input-pom-work"></div>
+                        <div><div class="flex justify-between mb-2"><label class="text-xs text-accent uppercase font-bold">Break (Mins)</label><span id="pom-break-disp" class="text-white font-bold">5</span></div><input type="range" min="2" max="15" step="1" value="5" oninput="document.getElementById('pom-break-disp').innerText = this.value" id="input-pom-break"></div>
+                        <div><div class="flex justify-between mb-2"><label class="text-xs text-accent uppercase font-bold">Cycles</label><span id="pom-cycles-disp" class="text-white font-bold">4</span></div><input type="range" min="1" max="8" step="1" value="4" oninput="document.getElementById('pom-cycles-disp').innerText = this.value" id="input-pom-cycles"></div>
+                    </div>
+                </div>
+                <div class="flex space-x-2 mt-8">
+                    <button onclick="document.getElementById('modal-focus-setup').classList.add('hidden')" class="flex-1 py-3 bg-gray-800 text-white rounded font-bold">CANCEL</button>
+                    <button onclick="FocusMode.startSession()" class="flex-1 py-3 bg-accent text-white rounded font-bold">START</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-camera" class="absolute inset-0 bg-black z-50 hidden flex-col">
+            <div class="p-4 flex justify-between items-start bg-black/50 z-30 absolute top-0 left-0 right-0">
+                <div><div class="font-display text-white text-lg" id="hud-exercise">EXERCISE</div><div class="flex gap-4 text-xs font-bold mt-1"><span class="text-accent" id="hud-round">ROUND 1/3</span><span class="text-gray-400" id="hud-target">GOAL: 20</span></div></div>
+                <div id="hud-timer-wrap" class="hidden"><div class="font-display text-3xl text-white animate-pulse" id="hud-timer">00:30</div></div>
+            </div>
+            <div class="flex-1 relative bg-gray-900 flex items-center justify-center overflow-hidden">
+                <video id="camera-video" autoplay playsinline class="absolute inset-0 w-full h-full object-cover z-0"></video>
+                <canvas id="pose-canvas" class="absolute inset-0 w-full h-full z-10"></canvas>
+                <div id="overlay-active" class="absolute inset-0 z-20 pointer-events-none flex flex-col justify-end pb-24 items-center">
+                    <div class="scan-line"></div>
+                    <div class="text-center mb-8 drop-shadow-[0_4px_10px_rgba(0,0,0,1)]">
+                        <div class="inline-block bg-black/60 border border-accent/50 px-4 py-1 rounded-full text-accent text-xs font-bold mb-2 backdrop-blur"><span id="vision-status">READY</span></div>
+                        <div class="font-display font-bold text-8xl text-white"><span id="rep-count-val">0</span></div>
+                    </div>
+                </div>
+                <div id="overlay-rest" class="absolute inset-0 z-40 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center hidden">
+                    <h3 class="text-accent font-display text-2xl mb-2 animate-pulse">REST</h3>
+                    <div class="text-white font-display text-7xl font-bold mb-4" id="rest-timer-val">60</div>
+                    <p class="text-gray-400 text-sm">Next: <span id="next-exercise-name">Exercise</span></p>
+                </div>
+            </div>
+            <div class="h-24 bg-black/80 backdrop-blur border-t border-gray-800 flex items-center justify-around px-6 z-50 shrink-0">
+                <button onclick="WorkoutSystem.abort()" class="flex flex-col items-center text-red-500 hover:text-red-400"><span class="font-display text-xs font-bold">ABORT</span></button>
+                <button onclick="WorkoutSystem.manualComplete()" class="bg-accent hover:bg-accent/80 text-white rounded-full w-16 h-16 flex items-center justify-center shadow-[0_0_20px_rgba(59,130,246,0.3)] border-4 border-black -mt-8 z-50"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
+                <button onclick="WorkoutSystem.skip()" class="flex flex-col items-center text-gray-400 hover:text-white"><span class="font-display text-xs font-bold">SKIP</span></button>
+            </div>
+        </div>
+
+        <div id="modal-focus-active" class="absolute inset-0 bg-black z-50 hidden flex flex-col">
+            <div class="h-20 bg-black/80 backdrop-blur flex justify-between items-center px-6 border-b border-gray-800 shrink-0">
+                <div><h3 class="text-accent text-xs font-bold uppercase tracking-wider" id="focus-status-label">FOCUS ACTIVE</h3><div class="font-display text-3xl text-white" id="focus-timer-display">25:00</div><div class="text-[10px] text-gray-400" id="focus-cycle-display">Session 1</div></div>
+                <button onclick="FocusMode.giveUp()" class="text-red-500 text-xs font-bold border border-red-900/50 px-4 py-2 rounded hover:bg-red-900/20">ABORT</button>
+            </div>
+            <div class="flex-1 bg-gray-900 flex items-center justify-center relative overflow-hidden">
+                <div class="text-center p-8"><h2 class="font-display text-2xl text-white mb-2">DEEP WORK</h2><p class="text-gray-400 text-sm">Stay hard.</p></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* --- CORE STATE --- */
+        const State = {
+            level: 1, xp: 0, xpReq: 150, streak: 0, lastStreakDate: null,
+            themeColor: "theme-blue", themeMode: "dark",
+            stats: { strength: 0, intellect: 0, focus: 0, workoutMins: 0 },
+            history: { dates: ["M","T","W","T","F","S","S"], workout: [0,0,0,0,0,0,0], focus: [0,0,0,0,0,0,0], screen: [4,3.5,5,4.2,3,6,2.5] },
+            schedule: {}, preferences: { scheduleMode: null }, tasks: []
+        };
+
+        /* --- SYSTEM (External Sync Mock) --- */
+        const System = {
+            syncScreenTime() {
+                const val = parseFloat(document.getElementById('input-screen-time').value);
+                if(val) {
+                    const idx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+                    State.history.screen[idx] = val;
+                    Game.save(); Charts.update();
+                    alert("Synced with Device Settings!");
+                } else {
+                    alert("Please enter hours from settings first.");
+                }
+            }
+        };
+
+        /* --- SCHEDULE SYSTEM --- */
+        const ScheduleSystem = {
+            weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+            // Hardcoded AI Plan
+            aiSchedule: {
+                "Monday": { type: "Upper Body", active: true, routine: "upper" },
+                "Tuesday": { type: "Lower Body", active: true, routine: "lower" },
+                "Wednesday": { type: "Rest", active: false, routine: null },
+                "Thursday": { type: "Upper Body", active: true, routine: "upper" },
+                "Friday": { type: "Lower Body", active: true, routine: "lower" },
+                "Saturday": { type: "Active Recovery", active: false, routine: null },
+                "Sunday": { type: "Full Rest", active: false, routine: null }
+            },
+            
+            init() {
+                if (!State.preferences.scheduleMode) document.getElementById('modal-onboarding').classList.remove('hidden');
+                this.renderWeekdayStrip();
+            },
+            getToday() { return this.weekdays[new Date().getDay()]; },
+            
+            setPreference(mode) {
+                if(mode === 'ai') {
+                    State.preferences.scheduleMode = 'ai';
+                    State.schedule = JSON.parse(JSON.stringify(this.aiSchedule));
+                    this.completeOnboarding();
+                } else if (mode === 'custom') {
+                    this.showCustomBuilder();
+                }
+            },
+
+            showCustomBuilder() {
+                document.getElementById('onboarding-step-1').classList.add('hidden');
+                document.getElementById('onboarding-step-custom').classList.remove('hidden');
+                
+                const form = document.getElementById('custom-schedule-form');
+                form.innerHTML = '';
+                
+                // Shift array so Monday is first for visual list (typical ISO week)
+                const displayDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+                
+                displayDays.forEach(day => {
+                    const row = document.createElement('div');
+                    row.className = 'flex justify-between items-center bg-gray-900/50 p-2 rounded border border-gray-700';
+                    row.innerHTML = `
+                        <label class="text-sm font-bold w-24">${day}</label>
+                        <select name="${day}" class="bg-black text-xs text-white p-2 rounded border border-gray-600 focus:border-accent outline-none w-32">
+                            <option value="upper">Upper Body</option>
+                            <option value="lower">Lower Body</option>
+                            <option value="rest" selected>Rest Day</option>
+                        </select>
+                    `;
+                    form.appendChild(row);
+                });
+            },
+
+            cancelCustom() {
+                document.getElementById('onboarding-step-custom').classList.add('hidden');
+                document.getElementById('onboarding-step-1').classList.remove('hidden');
+            },
+
+            saveCustom() {
+                const form = document.getElementById('custom-schedule-form');
+                const selects = form.querySelectorAll('select');
+                let hasRestDay = false;
+                const newSchedule = {};
+
+                // Process selections
+                selects.forEach(sel => {
+                    const day = sel.name;
+                    const val = sel.value;
+                    
+                    if (val === 'rest') {
+                        hasRestDay = true;
+                        newSchedule[day] = { type: "Rest", active: false, routine: null };
+                    } else {
+                        // Map selection to system routines
+                        const typeLabel = val === 'upper' ? "Upper Body" : "Lower Body";
+                        newSchedule[day] = { type: typeLabel, active: true, routine: val };
+                    }
+                });
+
+                if (!hasRestDay) {
+                    alert("Health Warning: You must choose at least one Rest Day.");
+                    return;
+                }
+
+                State.schedule = newSchedule;
+                State.preferences.scheduleMode = 'custom';
+                this.completeOnboarding();
+            },
+
+            completeOnboarding() {
+                Game.save();
+                document.getElementById('modal-onboarding').classList.add('hidden');
+                this.renderWeekdayStrip();
+                location.reload(); // Reload to refresh daily task states
+            },
+
+            resetPreference() { State.preferences.scheduleMode = null; Game.save(); location.reload(); },
+            
+            renderWeekdayStrip() {
+                const d = new Date();
+                const todayIndex = d.getDay(); 
+                const map = {0: 'sun', 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu', 5: 'fri', 6: 'sat'};
+                for(let i=0; i<7; i++) {
+                    const el = document.getElementById(`day-${map[i]}`);
+                    el.className = "p-1 rounded text-[10px] font-bold bg-[var(--color-card)] text-muted"; 
+                    const dayName = this.weekdays[i];
+                    
+                    // Safe check if schedule exists
+                    if(State.schedule && State.schedule[dayName] && State.schedule[dayName].active) {
+                        el.classList.add('border', 'border-blue-900');
+                    }
+                    
+                    if(i === todayIndex) el.className = "p-1 rounded text-[10px] font-bold bg-accent text-white shadow-[0_0_10px_var(--glow)]";
+                }
+            }
+        };
+
+        /* --- WORKOUT SYSTEM --- */
+        const WorkoutSystem = {
+            // Defined Routines
+            routines: {
+                upper: [
+                    { id: 'pushup', name: 'Push-ups', type: 'reps', target: 15 },
+                    { id: 'dips', name: 'Tricep Dips', type: 'reps', target: 15 },
+                    { id: 'plank', name: 'Plank', type: 'timer', target: 45 },
+                    { id: 'taps', name: 'Shoulder Taps', type: 'reps', target: 20 },
+                    { id: 'superman', name: 'Superman Raises', type: 'reps', target: 15 }
+                ],
+                lower: [
+                    { id: 'squat', name: 'Squats', type: 'reps', target: 20 },
+                    { id: 'lunge', name: 'Lunges', type: 'reps', target: 20 }, // Total
+                    { id: 'bridge', name: 'Glute Bridges', type: 'reps', target: 15 },
+                    { id: 'wallsit', name: 'Wall Sit', type: 'timer', target: 30 },
+                    { id: 'calf', name: 'Calf Raises', type: 'reps', target: 20 }
+                ]
+            },
+            currentRoutine: [],
+            session: { active: false, currentRound: 1, maxRounds: 3, currentIndex: 0, startTime: 0 },
+
+            initDaily() {
+                const day = ScheduleSystem.getToday();
+                const sched = State.schedule[day];
+                
+                // Rest Day Protection
+                if (!sched || !sched.active) {
+                    alert("Rest Day detected. Enjoy your recovery!");
+                    return; 
+                }
+
+                let type = sched.routine || 'upper'; 
+                this.currentRoutine = this.routines[type];
+                this.startSession();
+            },
+
+            startSession() {
+                this.session = { active: true, currentRound: 1, maxRounds: 3, currentIndex: 0, startTime: Date.now() };
+                document.getElementById('modal-camera').classList.remove('hidden');
+                document.getElementById('modal-camera').classList.add('flex');
+                CameraSystem.start(); 
+                this.loadExercise();
+            },
+
+            loadExercise() {
+                const ex = this.currentRoutine[this.session.currentIndex];
+                document.getElementById('hud-exercise').innerText = ex.name;
+                document.getElementById('hud-round').innerText = `R${this.session.currentRound}/${this.session.maxRounds}`;
+                document.getElementById('overlay-rest').classList.add('hidden');
+                
+                if (ex.type === 'timer') {
+                    document.getElementById('hud-target').innerText = "HOLD";
+                    document.getElementById('hud-timer-wrap').classList.remove('hidden');
+                    document.getElementById('rep-count-val').style.display = 'none';
+                    this.startTimerExercise(ex.target);
+                } else {
+                    document.getElementById('hud-target').innerText = `GOAL: ${ex.target}`;
+                    document.getElementById('hud-timer-wrap').classList.add('hidden');
+                    document.getElementById('rep-count-val').style.display = 'block';
+                    document.getElementById('rep-count-val').innerText = '0';
+                    CameraSystem.resetCounter(ex.target);
+                }
+            },
+
+            startTimerExercise(seconds) {
+                let left = seconds;
+                const el = document.getElementById('hud-timer');
+                el.innerText = `00:${left}`;
+                this.timerInterval = setInterval(() => {
+                    left--;
+                    el.innerText = `00:${left < 10 ? '0'+left : left}`;
+                    if (left <= 0) { clearInterval(this.timerInterval); this.exerciseComplete(); }
+                }, 1000);
+            },
+
+            exerciseComplete() {
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.session.currentIndex++;
+                if (this.session.currentIndex >= this.currentRoutine.length) {
+                    this.completeRound();
+                } else {
+                    this.loadExercise();
+                }
+            },
+
+            manualComplete() { this.exerciseComplete(); },
+
+            completeRound() {
+                if (this.session.currentRound >= this.session.maxRounds) {
+                    this.finishWorkout();
+                } else {
+                    this.session.currentRound++;
+                    this.session.currentIndex = 0;
+                    this.startRest(60);
+                }
+            },
+
+            startRest(seconds) {
+                const overlay = document.getElementById('overlay-rest');
+                overlay.classList.remove('hidden'); overlay.classList.add('flex');
+                const nextEx = this.currentRoutine[0];
+                document.getElementById('next-exercise-name').innerText = nextEx.name;
+                let left = seconds;
+                document.getElementById('rest-timer-val').innerText = left;
+                this.restInterval = setInterval(() => {
+                    left--;
+                    document.getElementById('rest-timer-val').innerText = left;
+                    if (left <= 0) { clearInterval(this.restInterval); this.loadExercise(); }
+                }, 1000);
+            },
+
+            skip() {
+                if (!document.getElementById('overlay-rest').classList.contains('hidden')) {
+                    clearInterval(this.restInterval); this.loadExercise();
+                } else {
+                    this.exerciseComplete();
+                }
+            },
+
+            abort() {
+                if(confirm("Abort workout?")) {
+                    if (this.timerInterval) clearInterval(this.timerInterval);
+                    if (this.restInterval) clearInterval(this.restInterval);
+                    CameraSystem.stop();
+                    document.getElementById('modal-camera').classList.add('hidden');
+                    document.getElementById('modal-camera').classList.remove('flex');
+                }
+            },
+
+            finishWorkout() {
+                const duration = Math.ceil((Date.now() - this.session.startTime) / 60000);
+                Game.logStat('workout', this.currentRoutine.length * this.session.maxRounds * 15);
+                TaskSystem.complete('p2'); // Complete Workout
+                alert(`WORKOUT COMPLETE!\nXP Gained.`);
+                this.abort();
+            }
+        };
+
+        /* --- FOCUS MODE --- */
+        const FocusMode = {
+            interval: null, timeLeft: 0, isActive: false, mode: 'simple',
+            config: { work: 25, break: 5, cycles: 4 },
+            state: { currentCycle: 1, isBreak: false },
+
+            toggleMode(m) {
+                this.mode = m;
+                document.getElementById('btn-mode-simple').className = m === 'simple' ? 'text-xs font-bold text-accent' : 'text-xs font-bold text-gray-500';
+                document.getElementById('btn-mode-pomodoro').className = m === 'pomodoro' ? 'text-xs font-bold text-accent' : 'text-xs font-bold text-gray-500';
+                
+                if(m === 'simple') {
+                    document.getElementById('focus-config-simple').classList.remove('hidden');
+                    document.getElementById('focus-config-pomodoro').classList.add('hidden');
+                } else {
+                    document.getElementById('focus-config-simple').classList.add('hidden');
+                    document.getElementById('focus-config-pomodoro').classList.remove('hidden');
+                }
+            },
+
+            startSession() {
+                if (this.mode === 'pomodoro') {
+                    this.config.work = parseInt(document.getElementById('input-pom-work').value);
+                    this.config.break = parseInt(document.getElementById('input-pom-break').value);
+                    this.config.cycles = parseInt(document.getElementById('input-pom-cycles').value);
+                    this.state.currentCycle = 1;
+                    this.state.isBreak = false;
+                    this.startTimer(this.config.work * 60);
+                } else {
+                    this.startTimer(parseInt(document.getElementById('input-focus-time-simple').value) * 60);
+                }
+                
+                document.getElementById('modal-focus-setup').classList.add('hidden');
+                document.getElementById('modal-focus-active').classList.remove('hidden');
+                document.getElementById('modal-focus-active').classList.add('flex');
+                this.isActive = true;
+                this.updateHUD();
+            },
+
+            startTimer(seconds) {
+                clearInterval(this.interval);
+                this.timeLeft = seconds;
+                this.updateDisplay();
+                this.interval = setInterval(() => {
+                    this.timeLeft--;
+                    this.updateDisplay();
+                    if (this.timeLeft <= 0) this.handleComplete();
+                }, 1000);
+            },
+
+            handleComplete() {
+                if (this.mode === 'simple') {
+                    this.finish();
+                } else {
+                    // Pomodoro Logic
+                    if (this.state.isBreak) {
+                        this.state.isBreak = false;
+                        this.state.currentCycle++;
+                        if (this.state.currentCycle > this.config.cycles) {
+                            this.finish();
+                        } else {
+                            alert("Break over! Back to work.");
+                            this.startTimer(this.config.work * 60);
+                        }
+                    } else {
+                        Game.logStat('focus', this.config.work); 
+                        if (this.state.currentCycle < this.config.cycles) {
+                            this.state.isBreak = true;
+                            alert("Work session done. Take a break.");
+                            this.startTimer(this.config.break * 60);
+                        } else {
+                            this.finish();
+                        }
+                    }
+                    this.updateHUD();
+                }
+            },
+
+            updateHUD() {
+                const lbl = document.getElementById('focus-status-label');
+                const cyc = document.getElementById('focus-cycle-display');
+                if(this.mode === 'simple') {
+                    lbl.innerText = "DEEP WORK";
+                    cyc.innerText = "Single Session";
+                } else {
+                    lbl.innerText = this.state.isBreak ? "REST PERIOD" : "FOCUS CYCLE";
+                    lbl.style.color = this.state.isBreak ? "#4ade80" : "#3b82f6";
+                    cyc.innerText = `Cycle ${this.state.currentCycle}/${this.config.cycles}`;
+                }
+            },
+
+            updateDisplay() {
+                const m = Math.floor(this.timeLeft / 60);
+                const s = this.timeLeft % 60;
+                document.getElementById('focus-timer-display').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+            },
+
+            finish() {
+                this.isActive = false;
+                clearInterval(this.interval);
+                document.getElementById('modal-focus-active').classList.add('hidden');
+                document.getElementById('modal-focus-active').classList.remove('flex');
+                if(this.mode === 'simple') Game.logStat('focus', parseInt(document.getElementById('input-focus-time-simple').value));
+                TaskSystem.complete('p3'); // Deep Work ID
+                alert("Session Complete!");
+            },
+
+            giveUp() {
+                if(confirm("Abort session?")) {
+                    clearInterval(this.interval);
+                    this.isActive = false;
+                    document.getElementById('modal-focus-active').classList.add('hidden');
+                    document.getElementById('modal-focus-active').classList.remove('flex');
+                }
+            }
+        };
+
+        /* --- CAMERA SYSTEM --- */
+        const CameraSystem = {
+            detector: null, stream: null, target: 0, current: 0, dir: 'down', ctx: null, canvas: null, video: null,
+            async start() {
+                this.video = document.getElementById('camera-video');
+                this.canvas = document.getElementById('pose-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                if (!this.stream) {
+                    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+                    this.video.srcObject = this.stream;
+                    await new Promise(r => this.video.onloadedmetadata = r);
+                    this.canvas.width = this.video.videoWidth; this.canvas.height = this.video.videoHeight;
+                    const model = poseDetection.SupportedModels.MoveNet;
+                    this.detector = await poseDetection.createDetector(model, { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING });
+                    this.loop();
+                }
+            },
+            stop() { if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; } },
+            resetCounter(t) { this.target = t; this.current = 0; this.dir = 'down'; document.getElementById('rep-count-val').innerText = 0; },
+            async loop() {
+                if (!this.stream) return;
+                try {
+                    const poses = await this.detector.estimatePoses(this.video);
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    if (poses && poses.length > 0) {
+                        this.drawSkeleton(poses[0].keypoints);
+                        this.analyze(poses[0].keypoints);
+                    }
+                } catch (e) {}
+                requestAnimationFrame(() => this.loop());
+            },
+            drawSkeleton(k) {
+                const valid = k.filter(p => (p.score || 0) > 0.3);
+                valid.forEach(p => { this.ctx.beginPath(); this.ctx.arc(p.x, p.y, 5, 0, 2*Math.PI); this.ctx.fillStyle = '#3b82f6'; this.ctx.fill(); });
+                const adj = [['nose','left_eye'],['left_eye','left_ear'],['nose','right_eye'],['right_eye','right_ear'],['left_shoulder','right_shoulder'],['left_shoulder','left_elbow'],['left_elbow','left_wrist'],['right_shoulder','right_elbow'],['right_elbow','right_wrist'],['left_shoulder','left_hip'],['right_shoulder','right_hip'],['left_hip','right_hip'],['left_hip','left_knee'],['left_knee','left_ankle'],['right_hip','right_knee'],['right_knee','right_ankle']];
+                this.ctx.strokeStyle = 'white'; this.ctx.lineWidth = 2;
+                adj.forEach(([s,e]) => {
+                    const p1 = k.find(x => x.name === s), p2 = k.find(x => x.name === e);
+                    if(p1 && p2 && p1.score>0.3 && p2.score>0.3) { this.ctx.beginPath(); this.ctx.moveTo(p1.x, p1.y); this.ctx.lineTo(p2.x, p2.y); this.ctx.stroke(); }
+                });
+            },
+            analyze(k) {
+                const n = k.find(x => x.name === 'nose');
+                if(!n || n.score < 0.3) return;
+                const y = n.y, H = 480;
+                if(this.dir === 'down' && y > H * 0.6) { this.dir = 'up'; document.getElementById('vision-status').innerText = "UP!"; }
+                else if(this.dir === 'up' && y < H * 0.4) { this.dir = 'down'; this.current++; document.getElementById('rep-count-val').innerText = this.current; if(this.current >= this.target) WorkoutSystem.exerciseComplete(); }
+            }
+        };
+
+        /* --- GAME ENGINE --- */
+        const Game = {
+            init() {
+                this.load();
+                Theme.apply();
+                ScheduleSystem.init();
+                TaskSystem.render();
+                Charts.init();
+                UI.update();
+            },
+            addXP(amount) {
+                State.xp += amount;
+                if (State.xp >= State.xpReq) { State.xp -= State.xpReq; State.level++; State.xpReq = Math.floor(150 * Math.pow(State.level, 1.2)); alert("LEVEL UP!"); }
+                UI.update(); this.save();
+            },
+            logStat(type, val) {
+                const idx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+                if (type === 'workout') { State.stats.strength += val; State.history.workout[idx] += val; }
+                else if (type === 'focus') { State.stats.focus += val; State.history.focus[idx] += val; }
+                else if (type === 'meditation') { State.stats.focus += val; } 
+                this.save(); UI.update(); Charts.update();
+            },
+            save() { localStorage.setItem('focusOS_v5', JSON.stringify(State)); },
+            load() {
+                const s = localStorage.getItem('focusOS_v5');
+                if (s) {
+                    const parsed = JSON.parse(s);
+                    Object.assign(State, parsed);
+                    if(!State.history.focus) State.history.focus = [0,0,0,0,0,0,0];
+                    if(!State.history.screen) State.history.screen = [4,3.5,5,4.2,3,6,2.5];
+                }
+                // FORCE MANDATORY TASKS
+                TaskSystem.ensureMandatoryTasks();
+            }
+        };
+
+        const Theme = {
+            apply() {
+                document.documentElement.className = State.themeColor;
+                document.documentElement.setAttribute('data-mode', State.themeMode);
+                const dot = document.getElementById('toggle-dot');
+                if(dot) {
+                    dot.style.left = State.themeMode === 'light' ? 'calc(100% - 1rem)' : '0.25rem';
+                    dot.parentElement.style.backgroundColor = State.themeMode === 'light' ? '#3b82f6' : '#4b5563';
+                }
+            },
+            setColor(c) { State.themeColor = c; this.apply(); Game.save(); },
+            toggleMode() { State.themeMode = State.themeMode === 'dark' ? 'light' : 'dark'; this.apply(); Game.save(); }
+        };
+
+        const RewardSystem = {
+            init() { this.updateUI(); },
+            updateUI() {
+                const progress = Math.min(State.streak, 7);
+                const percentage = (progress / 7) * 100;
+                
+                const bar = document.getElementById('reward-progress-bar');
+                if(bar) bar.style.width = `${percentage}%`;
+                
+                const txt = document.getElementById('reward-progress-text');
+                if(txt) txt.innerText = progress;
+
+                const btn = document.getElementById('btn-claim-reward');
+                const lock = document.getElementById('reward-lock-overlay');
+                
+                if (btn && lock) {
+                    if (State.streak >= 7) {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        btn.classList.add('hover:bg-yellow-500', 'hover:text-black', 'animate-pulse');
+                        lock.classList.add('hidden');
+                    } else {
+                        btn.disabled = true;
+                        btn.classList.add('opacity-50', 'cursor-not-allowed');
+                        btn.classList.remove('hover:bg-yellow-500', 'hover:text-black', 'animate-pulse');
+                        lock.classList.remove('hidden');
+                    }
+                }
+            },
+            claim() {
+                if(State.streak < 7) return;
+                alert("ACCESS GRANTED.\n\nReward Code: [REDACTED]\n\n(Awaiting Sponsor Activation - Check back later)");
+            }
+        };
+
+        const UI = {
+            update() {
+                document.getElementById('header-lvl').innerText = `LV. ${State.level}`;
+                document.getElementById('xp-text').innerText = `${State.xp} / ${State.xpReq}`;
+                document.getElementById('xp-fill').style.width = `${Math.min((State.xp/State.xpReq)*100, 100)}%`;
+                
+                document.getElementById('stat-str').innerText = State.stats.strength;
+                document.getElementById('stat-int').innerText = State.stats.intellect;
+                document.getElementById('stat-vit').innerText = State.stats.focus;
+                
+                document.getElementById('streak-display').innerText = State.streak;
+                
+                // Update Workout Card Description
+                const day = ScheduleSystem.getToday();
+                if(State.schedule && State.schedule[day]) {
+                    const todaySched = State.schedule[day];
+                    document.getElementById('daily-workout-desc').innerText = todaySched.active ? `Goal: ${todaySched.type}` : "Rest & Recover";
+                    document.getElementById('schedule-source').innerText = State.preferences.scheduleMode === 'custom' ? "CUSTOM" : "AI PLAN";
+                }
+                
+                // Update Reward UI
+                RewardSystem.updateUI();
+            }
+        };
+
+        const TaskSystem = {
+            ensureMandatoryTasks() {
+                const mandatory = [
+                    { id: 'p1', title: "Meditation", type: "meditation", xp: 10 },
+                    { id: 'p2', title: "Daily Workout", type: "workout", xp: 50 },
+                    { id: 'p3', title: "Deep Work Session", type: "work", xp: 30 }
+                ];
+                mandatory.forEach(m => {
+                    const existing = State.tasks.find(t => t.id === m.id);
+                    if (!existing) {
+                        State.tasks.unshift({ ...m, done: false });
+                    }
+                });
+            },
+            render() {
+                const list = document.getElementById('task-list'); list.innerHTML = '';
+                const today = ScheduleSystem.getToday();
+                const isRestDay = State.schedule[today] ? !State.schedule[today].active : false;
+
+                State.tasks.forEach(t => {
+                    let action = '';
+                    if(!t.done) {
+                        if(t.type === 'workout') {
+                            if(isRestDay) {
+                                action = `<button disabled class="px-3 py-1 rounded bg-gray-800/50 text-xs text-gray-600 cursor-not-allowed border border-gray-700">Rest Day</button>`;
+                            } else {
+                                action = `<button onclick="WorkoutSystem.initDaily()" class="px-3 py-1 rounded bg-gray-800 text-xs text-gray-300 hover:bg-accent hover:text-white transition">Start</button>`;
+                            }
+                        }
+                        else if(t.type === 'work') action = `<button onclick="document.getElementById('modal-focus-setup').classList.remove('hidden')" class="px-3 py-1 rounded bg-gray-800 text-xs text-gray-300 hover:bg-accent hover:text-white transition">Start</button>`;
+                        else action = `<button onclick="TaskSystem.complete('${t.id}')" class="px-3 py-1 rounded bg-gray-800 text-xs text-gray-300 hover:bg-accent hover:text-white transition">Done</button>`;
+                    } else { action = `<span class="text-green-400 text-xs font-bold">DONE</span>`; }
+                    list.innerHTML += `<div class="card p-3 rounded-lg flex justify-between items-center ${t.done ? 'opacity-50':''}"><div><span class="block font-medium text-[var(--color-text)] ${t.done?'line-through':''}">${t.title}</span><span class="text-xs text-accent">+${t.xp} XP</span></div>${action}</div>`;
+                });
+                
+                // Also update the Big Daily Training Card button state
+                const dailyBtn = document.getElementById('btn-start-daily-workout');
+                if(dailyBtn) {
+                    if(isRestDay) {
+                        dailyBtn.disabled = true;
+                        dailyBtn.innerText = "REST DAY (ACTIVE RECOVERY)";
+                        dailyBtn.className = "w-full py-2 bg-gray-800 text-gray-600 border border-gray-700 rounded text-xs font-bold cursor-not-allowed";
+                    } else {
+                        dailyBtn.disabled = false;
+                        dailyBtn.innerText = "START SESSION";
+                        dailyBtn.className = "w-full py-2 bg-red-500/20 hover:bg-red-500/40 text-red-400 border border-red-500 rounded text-xs font-bold transition";
+                    }
+                }
+            },
+            complete(id) { 
+                const t = State.tasks.find(x=>x.id===id); 
+                if(t && !t.done) { 
+                    t.done=true; 
+                    Game.addXP(t.xp); 
+                    if(t.type === 'meditation') Game.logStat('meditation', 10);
+                    this.render(); 
+                    Game.save(); 
+                }
+            },
+            addDailyTaskPrompt() { const t = prompt("Task Name:"); if(t) { State.tasks.push({id:Date.now(), title:t, xp:10, done:false, type:'other'}); this.render(); Game.save(); }},
+            addPermanentTaskPrompt() {
+                const title = prompt("Permanent Routine Title:");
+                const type = prompt("Type (workout, work, other):", "other").toLowerCase();
+                if(title) {
+                    State.tasks.push({ id: 'p'+Date.now(), title, type, xp: 10, done: false });
+                    this.render();
+                    Game.save();
+                }
+            },
+            resetTasks() {
+                if(confirm("Reset all data and schedule?")) {
+                    State.tasks = [];
+                    State.preferences.scheduleMode = null;
+                    this.ensureMandatoryTasks();
+                    this.render();
+                    Game.save();
+                    location.reload(); 
+                }
+            }
+        };
+
+        const Nav = { to(id) { document.querySelectorAll('main > section').forEach(e => e.classList.add('hidden')); document.getElementById(`page-${id}`).classList.remove('hidden'); document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active')); document.getElementById(`nav-${id}`).classList.add('active'); if(id==='profile') Charts.update(); } };
+
+        const Charts = {
+            c1: null, c2: null, c3: null,
+            init() {
+                Chart.defaults.color = '#6b7280'; Chart.defaults.borderColor = '#2d333b';
+                this.c1 = new Chart(document.getElementById('chart-workout'), { type: 'bar', data: { labels: State.history.dates, datasets: [{ label: 'Reps', data: State.history.workout, backgroundColor: '#ef4444' }] }, options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { display: false } } } } });
+                this.c2 = new Chart(document.getElementById('chart-focus'), { type: 'bar', data: { labels: State.history.dates, datasets: [{ label: 'Mins', data: State.history.focus, backgroundColor: '#4ade80' }] }, options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { display: false } } } } });
+                this.c3 = new Chart(document.getElementById('chart-screen'), { type: 'line', data: { labels: State.history.dates, datasets: [{ label: 'Hrs', data: State.history.screen, borderColor: '#eab308', tension: 0.4, fill: true, backgroundColor: 'rgba(234, 179, 8, 0.1)' }] }, options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { display: false } } } } });
+            },
+            update() { 
+                this.c1.data.datasets[0].data = State.history.workout; this.c1.update(); 
+                this.c2.data.datasets[0].data = State.history.focus; this.c2.update(); 
+                this.c3.data.datasets[0].data = State.history.screen; this.c3.update();
+            }
+        };
+
+        /* --- REAL AI (Placeholder) --- */
+        const RealAI = { generate(t) { document.getElementById('ai-output').classList.remove('hidden'); document.getElementById('ai-result-container').innerHTML = "AI Processing..."; } };
+
+        window.onload = () => Game.init();
+    </script>
+</body>
+</html>
