@@ -20,7 +20,7 @@ const THEME_COLORS: { key: AccentTheme; color: string }[] = [
 
 export default function SettingsScreen() {
   const { theme, isDark, toggleColorScheme, accentTheme, setAccentTheme } = useTheme();
-  const { state, setUserName, addTask } = useAppState();
+  const { state, setUserName, addTask, resetAllData, toggleTaskPermanent } = useAppState();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
 
@@ -60,7 +60,14 @@ export default function SettingsScreen() {
       'This will reset all your progress, tasks, and settings. This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset', style: 'destructive', onPress: () => Alert.alert('Reset', 'Data would be reset in production.') },
+        { 
+          text: 'Reset', 
+          style: 'destructive', 
+          onPress: async () => {
+            await resetAllData();
+            Alert.alert('Success', 'All data has been reset.');
+          } 
+        },
       ]
     );
   };
